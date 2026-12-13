@@ -9,7 +9,7 @@ from openai import OpenAI
 
 HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
-MODEL = os.getenv("NM_MODEL", "gpt-5-mini")
+MODEL = os.getenv("NM_MODEL", "gpt-6-luna")
 # The person NearMind works for. Default "Maya"; NM_OWNER=Aws in .env uses a real name in prompts, chats and WhatsApp.
 OWNER = (os.getenv("NM_OWNER") or "Maya").strip()[:30] or "Maya"
 # NM_SIM_NEIGHBORS=1: NearMind talks to two AI-played neighbors (Neighbor 1, Neighbor 2) in the private chats instead of real people.
@@ -171,10 +171,10 @@ def render(threads):
     return "\n".join(out)
 
 
-SIM_MODEL = os.getenv("NM_SIM_MODEL", "gpt-5-mini")
+SIM_MODEL = os.getenv("NM_SIM_MODEL", "gpt-6-luna")
 
 
-EFFORT = os.getenv("NM_EFFORT", "low")
+EFFORT = os.getenv("NM_EFFORT", "high")
 
 
 def chat(messages, json_mode=False, model=None, effort=None):

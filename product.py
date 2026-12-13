@@ -219,7 +219,7 @@ def deliver(num, text, title="NearMind", push=True):
 # ---------------------------------------------------------------- LLM helpers (with plain fallbacks)
 def ask_llm(system, user_text):
     try:
-        raw = Ctx.chat([{"role": "system", "content": system}, {"role": "user", "content": user_text}], json_mode=True, effort="minimal")
+        raw = Ctx.chat([{"role": "system", "content": system}, {"role": "user", "content": user_text}], json_mode=True)   # NM_EFFORT (high)
         return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
     except Exception as e:
         print("llm failed:", repr(e)[:160], flush=True)
