@@ -1,0 +1,210 @@
+{
+"title": "Charger after midnight",
+"asker": "anas",
+"clock": "00:30",
+"events": [
+{
+"t": "say",
+"from": "anas",
+"to": "robot",
+"text": "my phone is dying, anyone have a usb-c charger?"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll ask an awake neighbor about a USB-C charger."
+},
+{
+"t": "parse",
+"item": "USB-C phone charger",
+"kind": "item",
+"urgency": "medium",
+"qty": "1",
+"price": ""
+},
+{
+"t": "phase",
+"phase": "outreach"
+},
+{
+"t": "why",
+"who": "sedra",
+"text": "Probably awake at 00:30"
+},
+{
+"t": "status",
+"who": "sedra",
+"state": "asked"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "sedra",
+"text": "Hey Sedra! 😊 Do you have a USB-C phone charger Anas could borrow? His phone’s dying."
+},
+{
+"t": "typing",
+"who": "sedra",
+"on": true
+},
+{
+"t": "typing",
+"who": "sedra",
+"on": false
+},
+{
+"t": "say",
+"from": "sedra",
+"to": "robot",
+"text": "hey hi!! 💖 i do—i’ve got a USB-C phone charger in my little tech stash 🧋 you can totally borrow it. i’m up most evenings, so anas can swing by after 00:30 (or tomorrow anytime) to pick it up. want me to leave it by the door or meet him in the hallway?"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll relay Sedra’s available charger to Anas."
+},
+{
+"t": "phase",
+"phase": "relay"
+},
+{
+"t": "status",
+"who": "sedra",
+"state": "offer"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "anas",
+"text": "Sedra can lend you a USB-C charger tonight or tomorrow. I recommend hers since she’s awake now; want it?"
+},
+{
+"t": "quick",
+"options": [
+"Yes, tonight",
+"Tomorrow",
+"No thanks"
+]
+},
+{
+"t": "say",
+"from": "anas",
+"to": "robot",
+"text": "Yes, tonight"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll arrange the charger pickup with Sedra."
+},
+{
+"t": "phase",
+"phase": "handover"
+},
+{
+"t": "status",
+"who": "sedra",
+"state": "chosen"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "sedra",
+"text": "Thanks, Sedra! 😊 Can you meet Anas at your door, 1A, at 00:40?"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "anas",
+"text": "I’ll arrange pickup at Sedra’s door, 1A, at 00:40."
+},
+{
+"t": "typing",
+"who": "sedra",
+"on": true
+},
+{
+"t": "typing",
+"who": "sedra",
+"on": false
+},
+{
+"t": "say",
+"from": "sedra",
+"to": "robot",
+"text": "yesss i can meet him at my door 1A at 00:40 🥰 i’ll be there with the charger and maybe a tiny cup of popcorn if he wants? see you both then!"
+},
+{
+"t": "ledger",
+"helped": {
+"sedra": 1
+}
+},
+{
+"t": "say",
+"from": "anas",
+"to": "robot",
+"text": "Yes please, go with your recommendation"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "Sedra confirmed the pickup, so I’m closing the request."
+},
+{
+"t": "phase",
+"phase": "closed"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "anas",
+"text": "Confirmed: meet Sedra at her door, 1A, at 00:40 for the charger."
+},
+{
+"t": "ledger",
+"helped": {
+"sedra": 1
+}
+},
+{
+"t": "done"
+}
+]
+}

@@ -1,0 +1,296 @@
+{
+"title": "A ladder at noon",
+"asker": "osama",
+"clock": "13:00",
+"events": [
+{
+"t": "say",
+"from": "osama",
+"to": "robot",
+"text": "Need a ladder to change a ceiling bulb"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll ask two awake neighbors who may have a ladder."
+},
+{
+"t": "parse",
+"item": "ladder to change a ceiling bulb",
+"kind": "item",
+"urgency": "medium",
+"qty": "1",
+"price": ""
+},
+{
+"t": "phase",
+"phase": "outreach"
+},
+{
+"t": "why",
+"who": "sulaiman",
+"text": "Garage full of tools"
+},
+{
+"t": "why",
+"who": "asma",
+"text": "Setting up her flat"
+},
+{
+"t": "status",
+"who": "sulaiman",
+"state": "asked"
+},
+{
+"t": "status",
+"who": "asma",
+"state": "asked"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "sulaiman",
+"text": "Hi Sulaiman, do you have a ladder Osama could borrow to change a ceiling bulb?"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "asma",
+"text": "Hi Asma, do you have a ladder Osama could borrow to change a ceiling bulb?"
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": true
+},
+{
+"t": "typing",
+"who": "asma",
+"on": true
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": false
+},
+{
+"t": "say",
+"from": "sulaiman",
+"to": "robot",
+"text": "Yeah — got the 6ft aluminium step ladder in the hall. After 13:00 today works. Need me to bring it up or can Osama carry it?"
+},
+{
+"t": "typing",
+"who": "asma",
+"on": false
+},
+{
+"t": "say",
+"from": "asma",
+"to": "robot",
+"text": "Hi — I don’t have a ladder, sorry. I can help hold a flashlight or stand under the light while someone on a step stool works, or ask Faisal to help after 13:00. Do you want me to come by later today?"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll relay the ladder offer and available help."
+},
+{
+"t": "phase",
+"phase": "relay"
+},
+{
+"t": "status",
+"who": "sulaiman",
+"state": "offer"
+},
+{
+"t": "status",
+"who": "asma",
+"state": "offer"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "osama",
+"text": "Sulaiman can lend you a 6 ft step ladder now and asks whether you’d like him to bring it; Asma can also help with a flashlight. I recommend the ladder rather than a step stool for safer reach—which would you like?"
+},
+{
+"t": "quick",
+"options": [
+"Ladder, please bring it",
+"Ladder, I’ll collect it",
+"Ladder and Asma’s help"
+]
+},
+{
+"t": "say",
+"from": "osama",
+"to": "robot",
+"text": "Ladder, please bring it"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "I’ll arrange the ladder delivery and release Asma."
+},
+{
+"t": "phase",
+"phase": "handover"
+},
+{
+"t": "status",
+"who": "sulaiman",
+"state": "chosen"
+},
+{
+"t": "status",
+"who": "asma",
+"state": "released"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "sulaiman",
+"text": "Please bring the ladder to Osama’s door, 1B, at 13:10. Does that work?"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "asma",
+"text": "Thank you for offering to help; you’re all set for now."
+},
+{
+"t": "say",
+"from": "robot",
+"to": "osama",
+"text": "I’ve asked Sulaiman to bring the ladder to your door, 1B, at 13:10. I’ll let you know when he confirms."
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": true
+},
+{
+"t": "typing",
+"who": "asma",
+"on": true
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": false
+},
+{
+"t": "say",
+"from": "sulaiman",
+"to": "robot",
+"text": "Can do. I’ll bring it to 1B at 13:10. Want me to leave it outside the door or hand it to Osama?"
+},
+{
+"t": "typing",
+"who": "asma",
+"on": false
+},
+{
+"t": "say",
+"from": "asma",
+"to": "robot",
+"text": "Great — glad it's sorted. If you need anything later today, I can come by after 13:30."
+},
+{
+"t": "ledger",
+"helped": {
+"sulaiman": 1
+}
+},
+{
+"t": "say",
+"from": "osama",
+"to": "robot",
+"text": "Yes please, go with your recommendation"
+},
+{
+"t": "typing",
+"who": "robot",
+"on": true
+},
+{
+"t": "typing",
+"who": "robot",
+"on": false
+},
+{
+"t": "think",
+"text": "Sulaiman confirmed the delivery, so I’ll close the request."
+},
+{
+"t": "phase",
+"phase": "closed"
+},
+{
+"t": "say",
+"from": "robot",
+"to": "sulaiman",
+"text": "Thanks, please hand it to Osama at 1B at 13:10."
+},
+{
+"t": "say",
+"from": "robot",
+"to": "osama",
+"text": "Sulaiman will bring the ladder to your door, 1B, at 13:10."
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": true
+},
+{
+"t": "typing",
+"who": "sulaiman",
+"on": false
+},
+{
+"t": "say",
+"from": "sulaiman",
+"to": "robot",
+"text": "Okay. I’ll hand it to Osama at 1B at 13:10."
+},
+{
+"t": "ledger",
+"helped": {
+"sulaiman": 1
+}
+},
+{
+"t": "done"
+}
+]
+}
