@@ -274,7 +274,9 @@ function drawPlans() {
   const P = CFG.plans, price = id => (CFG.prices[id][1] / 100).toFixed(2)
   const card = (k, cost, per, sub = '') => {
     const p = P[k], cur = ME.plan === k
-    const btn = cur ? '<button class="ghost" disabled style="width:100%">Your plan</button>'
+    const ends = ME.plan_until ? new Date(ME.plan_until * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+    const btn = cur && k === 'free' ? '<button class="ghost" disabled style="width:100%">Your plan</button>'
+      : cur ? `<p class="mut" style="margin:4px 0 8px">Your plan, active until ${ends}</p><button style="width:100%" onclick="buy('${k}_${interval}')">Renew ${p.name}</button>`
       : k === 'free' ? '' : `<button style="width:100%" onclick="buy('${k}_${interval}')">Get ${p.name}</button>`
     return `<div class="plan ${cur ? 'cur' : ''}"><div class="row"><h2 class="grow">${p.name}</h2><span class="p">${cost}</span><span class="mut">${per}</span></div>${sub}
       <ul><li>${p.neighbors ?? 'Unlimited'} neighbors</li><li>${p.requests ?? 'Unlimited'} requests a month</li>

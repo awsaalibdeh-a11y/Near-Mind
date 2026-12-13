@@ -17,16 +17,16 @@ def fake_llm(msgs, json_mode=False, effort=None, model=None):
     if "Pick 1-3" in s and "I need help" in msgs[1]["content"].split("Request from")[-1]:
         return json.dumps({"picks": [], "clarify": "What do you need help with?"})
     if "Pick 1-3" in s and "ladder" in msgs[1]["content"].split("Request from")[-1]:
-        return json.dumps({"item": "ladder", "picks": [0], "ask": "Hi {name}, can Aws borrow a ladder?", "owner_reply": "Asked Mishal.", "borrow": True})
+        return json.dumps({"item": "ladder", "picks": [0], "ask": "Hi {name}, can Sami borrow a ladder?", "owner_reply": "Asked Khalid.", "borrow": True})
     if "Pick 1-3" in s:
-        return json.dumps({"item": "panadol", "urgency": "high", "picks": [0, 1], "ask": "Hi {name}, Aws is sick. Can you bring Panadol?",
-                           "owner_reply": "I asked Mishal and Sarah privately."})
+        return json.dumps({"item": "panadol", "urgency": "high", "picks": [0, 1], "ask": "Hi {name}, Sami is sick. Can you bring Panadol?",
+                           "owner_reply": "I asked Khalid and Noura privately."})
     reply = msgs[1]["content"].split("Reply:")[-1].lower()
     return json.dumps({"answer": "unclear" if "?" in reply else ("no" if "sorry" in reply else "yes"), "note": reply.strip()[:40]})
 
 
 P.Ctx.chat = fake_llm
-A, MISHAL, SARAH, DAD = "966511111111", "966522222222", "966533333333", "966544444444"
+A, KHALID, NOURA, DAD = "966511111111", "966522222222", "966533333333", "966544444444"
 said = lambda n: [t for to, t in OUT if to == n]
 
 
@@ -38,51 +38,53 @@ msg(A, "hi")
 assert "Add neighbors" in said(A)[-1]
 inv = P.user(A)["invite"]
 # neighbor joins in 3 steps
-msg(MISHAL, f"JOIN {inv}")
-msg(MISHAL, "Mishal, house 12")
-msg(MISHAL, "1 4 and a ladder")
-msg(MISHAL, "any")
+msg(KHALID, f"JOIN {inv}")
+msg(KHALID, "Khalid, house 12")
+msg(KHALID, "1 4 and a ladder")
+msg(KHALID, "any")
 nb = P.active_links(A, "neighbor")[0]
-assert nb["name"] == "Mishal" and nb["house"] == "house 12" and "Medicine" in nb["items"] and "Car rides" in nb["items"] and "ladder" in nb["items"], nb
+assert nb["name"] == "Khalid" and nb["house"] == "house 12" and "Medicine" in nb["items"] and "Car rides" in nb["items"] and "ladder" in nb["items"], nb
 assert "joined your circle" in said(A)[-1]
-msg(SARAH, f"join {inv}"); msg(SARAH, "Sarah - apt 14"); msg(SARAH, "5"); msg(SARAH, "22-8")
+msg(NOURA, f"join {inv}"); msg(NOURA, "Noura - apt 14"); msg(NOURA, "5"); msg(NOURA, "22-8")
 assert len(P.active_links(A, "neighbor")) == 2
 # family needs Plus
 msg(DAD, f"FAMILY {inv}")
 assert "full" in said(DAD)[-1] and not P.active_links(A, "family")
 # a request
 msg(A, "I have a fever, can someone bring Panadol?")
-assert "Mishal and Sarah" in said(A)[-1]
-assert "Aws is sick" in said(MISHAL)[-1] and "Hi Sarah" in said(SARAH)[-1]
-msg(SARAH, "sorry I don't want to catch it")
+assert "Khalid and Noura" in said(A)[-1]
+assert "Sami is sick" in said(KHALID)[-1] and "Hi Noura" in said(NOURA)[-1]
+msg(NOURA, "sorry I don't want to catch it")
 assert "can't help" in said(A)[-1]
-msg(MISHAL, "yes coming in 10 min")
+msg(KHALID, "yes coming in 10 min")
 assert "Reply *1*" in said(A)[-1]
+msg(A, "7")                                    # not one of the offers: asked again, not a new request
+assert "to choose" in said(A)[-1] and P.q1("select count(*) n from requests")["n"] == 1
 msg(A, "1")
-assert "says yes please" in said(MISHAL)[-1] and "is helping" in said(A)[-1]
+assert "says yes please" in said(KHALID)[-1] and "is helping" in said(A)[-1]
 assert P.q1("select status from requests")["status"] == "done"
 assert "helped 1 of 1" not in "" and P.active_links(A, "neighbor")[0]["helped"] == 1
 # THANKS goes to whoever helped
 msg(A, "thanks")
-assert "says thank you" in said(MISHAL)[-1]
+assert "says thank you" in said(KHALID)[-1]
 # vague request -> one clarifying question, nobody asked, not counted
-before = len(said(MISHAL))
+before = len(said(KHALID))
 msg(A, "I need help")
-assert said(A)[-1] == "What do you need help with?" and len(said(MISHAL)) == before
+assert said(A)[-1] == "What do you need help with?" and len(said(KHALID)) == before
 # a neighbor's question is relayed both ways; a borrowed item gets a return reminder
 msg(A, "can I borrow a ladder?")
-msg(MISHAL, "which room is it for?")
+msg(KHALID, "which room is it for?")
 assert "Reply here and I'll pass it on" in said(A)[-1]
 msg(A, "the kitchen")
-assert said(MISHAL)[-1].endswith("the kitchen") and said(A)[-1] == "Passed on ✅"
-msg(MISHAL, "ok coming")
+assert said(KHALID)[-1].endswith("the kitchen") and said(A)[-1] == "Passed on ✅"
+msg(KHALID, "ok coming")
 msg(A, "1")
 P.run("update requests set remind_at=1 where remind_at>0")
 P.reminders()
 assert "given ladder back" in said(A)[-1]
 # Arabic speakers get NearMind in Arabic; Arabic command words work
-msg(SARAH, "مرحبا")
-assert said(SARAH)[-1].startswith("عربي")
+msg(NOURA, "مرحبا")
+assert said(NOURA)[-1].startswith("عربي")
 # monthly limit (free = 30)
 for i in range(29 - P.used_this_month(P.user(A)) + 1):
     P.run("insert into requests(owner, text, item, created, month, status) values(?,?,?,?,?,'done')", (A, "x", "x", 0, P.local_now(P.user(A)).strftime("%Y-%m")))
@@ -90,8 +92,8 @@ msg(A, "anyone have a ladder?")
 assert "used all 30" in said(A)[-1]
 # upgrade -> family + check-in
 P.set_plan(A, "plus", "month")
-msg(DAD, f"FAMILY {inv}"); msg(DAD, "Alaa")
-assert P.active_links(A, "family")[0]["name"] == "Alaa"
+msg(DAD, f"FAMILY {inv}"); msg(DAD, "Faisal")
+assert P.active_links(A, "family")[0]["name"] == "Faisal"
 u = P.user(A)
 now = P.local_now(u)
 P.run("update users set checkin_on=1, checkin_time=?, checkin_grace=15 where num=?", (now.strftime("%H:%M"), A))
@@ -99,11 +101,11 @@ P.tick()
 assert "Daily check-in" in said(A)[-1]
 P.run("update checkins set sent=sent-3600")
 P.tick()
-assert "check on them" in said(DAD)[-1] and "asked Alaa" in said(A)[-1]
+assert "check on them" in said(DAD)[-1] and "asked Faisal" in said(A)[-1]
 msg(A, "I'm ok!")
 assert "replied to their check-in" in said(DAD)[-1]
 # stop
-msg(SARAH, "STOP")
+msg(NOURA, "STOP")
 assert len(P.active_links(A, "neighbor")) == 1
 # login code -> token
 msg(A, "LOGIN")

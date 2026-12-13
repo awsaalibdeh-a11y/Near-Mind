@@ -5,18 +5,18 @@ It picks the right neighbors, checks on you daily, and speaks Arabic and English
 
 ## What it does
 
-- **Ask in WhatsApp** (or the app): "I have a fever, can someone bring Panadol?"
-- **NearMind picks 1-3 neighbors** using what each one said they can help with, who helped before (spread fairly), and quiet hours.
-  It asks each one privately. Vague requests get one clarifying question first; emergencies are told to call the emergency number first.
-- **Questions are relayed both ways**, offers come back as a numbered list, and the asker accepts with one tap. Everyone else is thanked.
-- **After a request:** `THANKS` passes on a thank-you; borrowed items get a return reminder the next day.
+- **Ask in WhatsApp** (or in the app): "I have a fever, can someone bring Panadol?"
+- **NearMind picks 1-3 neighbors** using what each one said they can help with, who helped before (spread fairly), and quiet hours,
+  and asks each one privately. A vague request gets one clarifying question first. In an emergency it tells the person to call the emergency number first.
+- **Questions are relayed both ways.** Offers come back numbered, the asker replies with a number to accept, and everyone else is thanked.
+- **After a request:** `THANKS` passes on a thank-you, and borrowed items get a return reminder the next day.
 - **Adding neighbors:** an invite link or QR code. They tap it, press Send, and answer 3 questions (name and home, what they can help with, quiet hours).
 - **Daily check-in** (Plus, Max): if there's no answer in time, family contacts (or neighbors) are asked to check on the person.
 - **Push notifications** for every NearMind message, so nothing is missed even when WhatsApp is muted.
-- **Arabic and English:** every person gets NearMind in their own language; Arabic command words and digits work.
-- **Privacy:** neighbors only see the request, anyone can say no or send `STOP`, and accounts are deleted with one tap.
+- **Arabic and English:** everyone gets NearMind in their own language. Arabic command words and digits work.
+- **Privacy:** neighbors only see the request, anyone can say no or send `STOP`, and an account is deleted with one tap.
 
-WhatsApp commands: `MORE` (ask other neighbors), `CANCEL`, `THANKS`, `INVITE`, `STATUS`, `LOGIN` (app code), `HELP`, `STOP`.
+WhatsApp commands: `MORE` (ask other neighbors), `CANCEL`, `THANKS`, `INVITE`, `STATUS`, `LOGIN` (code for the app), `HELP`, `STOP`.
 
 ## Plans
 
@@ -28,51 +28,40 @@ WhatsApp commands: `MORE` (ask other neighbors), `CANCEL`, `THANKS`, `INVITE`, `
 | Daily check-in | no | yes | yes |
 | Family contacts | 0 | 1 | Unlimited |
 
-Payments go through **Moyasar** (mada, Apple Pay, STC Pay, cards), charged in SAR. Each payment covers one month or one year;
-NearMind sends a renewal link 3 days before a plan ends. Payments are always confirmed with Moyasar's API before a plan switches on.
+Payments go through **Moyasar** (mada, Apple Pay, STC Pay, cards), charged in SAR. Each payment covers one month or one year,
+and NearMind sends a renewal link 3 days before a plan ends. A plan switches on only after Moyasar's API confirms the payment.
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env      # add OPENAI_API_KEY and the WhatsApp settings
-python app.py             # http://127.0.0.1:5215
+cp .env.example .env          # fill in OPENAI_API_KEY and the WhatsApp settings
+python server.py              # http://127.0.0.1:5215
 ```
 
-- **The app:** `/app` (installable on iPhone and Android: Add to Home Screen). **Install page:** `/get`.
-- **Normal WhatsApp:** set `WA_PHONE` and `NM_PRODUCT=1`, then run `start-whatsapp.bat` (Node 20+, `cd bridge && npm install` once).
-  The bridge links to that number as a linked device (pairing code shown at `/api/wa/status`). Groups are ignored.
-- **WhatsApp Business Cloud API:** set `NM_TRANSPORT=cloud`, `META_TOKEN`, `META_PHONE_ID`, `META_APP_SECRET`, and point the Meta webhook
-  at `/api/wa/cloud` (signature-checked). Messages after the 24-hour window use the template in `META_TEMPLATE`.
-- **Deploy:** the `Dockerfile` runs one gunicorn worker (the scheduler and per-person locks live in it). Keep `data/` on a persistent volume:
-  it holds the SQLite database and the push-notification keys.
+- **App:** `/app` (installable on iPhone and Android). **Install page:** `/get` (the landing page's Download button links here).
+- **Normal WhatsApp:** `cd bridge && npm install`, then `WA_PHONE=<number> node nearmind-bridge.js` (on Windows: `start-bridge.bat`).
+  The first run prints a pairing code: on NearMind's phone, open WhatsApp → Linked devices → Link with phone number. The bridge must run
+  on the same machine as the server.
+- **WhatsApp Business API:** set `NM_TRANSPORT=cloud` and the `META_*` settings, and point Meta's webhook at `/api/wa/cloud`.
+- **Deploy:** the `Dockerfile` runs one worker. Keep `data/` on a persistent volume: it holds the database and the push-notification keys.
 
-All settings are listed in `.env.example`.
-
-## NearMind City (web demo)
-
-`/` is an animated city (5 neighborhoods, 200 homes, 684 people) where anyone can watch the agent work with simulated neighbors,
-in English or Arabic, including five recorded runs. `NM_PUBLIC=1` serves only this demo, with per-visitor and daily limits.
-Recorded transcripts: `/chat/jump`, `/chat/ladder`, `/chat/charger`, `/chat/movie`.
+All settings are explained in `.env.example`. `GET /api/health` shows the model, the WhatsApp mode and whether payments are on.
 
 ## Files
 
 | Path | What |
 |---|---|
-| `product.py` | the NearMind app: accounts, plans, invites, request flow, check-ins, push, payments, `/app` API |
-| `app.py` | Flask server, WhatsApp routing (bridge and Cloud API), the single-owner WhatsApp engine |
-| `static/app/` | the installable app, install page, icons, service worker |
-| `bridge/bridge.js` | normal-WhatsApp bridge (Baileys) |
-| `street.py`, `city.py`, `static/street.*` | the NearMind City demo |
-
-`.env`, `data/`, `state.json`, `neighbors.json` and `bridge/auth/` hold keys or personal data and are git-ignored.
+| `server.py` | Flask server: the model, sending and receiving WhatsApp (bridge or Business API) |
+| `product.py` | everything else: accounts, plans, neighbors, requests, check-ins, reminders, push, payments, the app's API |
+| `static/app/` | the installable app, the install page, icons, the service worker |
+| `bridge/nearmind-bridge.js` | normal-WhatsApp bridge (Baileys) |
 
 ## Tests
 
 ```bash
-python test_product.py                                              # the whole app flow, fake WhatsApp and model
-python -m pytest -q test_street.py test_app.py test_real_neighbors.py
-python test_cloud_fake.py                                           # Business API webhook against a fake Meta
+python test_product.py        # the whole flow: joining, requests, plans, check-ins, Arabic, payments
+python test_server.py         # WhatsApp wiring against a fake Meta and a fake bridge
 ```
 
-No test sends a real WhatsApp message or calls OpenAI.
+No test sends a real WhatsApp message, calls OpenAI or charges a card.

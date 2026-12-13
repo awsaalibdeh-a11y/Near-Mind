@@ -1,7 +1,7 @@
 """NearMind for everyone: accounts, plans (Free / Plus / Max), neighbor + family invites, the request flow over WhatsApp,
 the daily check-in, push notifications and the installable app (/app).
 
-Works over normal WhatsApp (the bridge, linked to a NearMind phone) or the WhatsApp Business Cloud API: app.py passes in
+Works over normal WhatsApp (the bridge, linked to a NearMind phone) or the WhatsApp Business Cloud API: server.py passes in
 `send(num, text, fresh)` and this module never cares which one it is."""
 import base64, datetime, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time, urllib.parse, urllib.request
 from pathlib import Path
@@ -31,7 +31,7 @@ _db.row_factory = sqlite3.Row
 _L = threading.RLock()
 _db.executescript("""
 create table if not exists users(num text primary key, name text default '', house text default '', plan text default 'free',
-  plan_until real default 0, sub_id text default '', invite text unique, checkin_on int default 0, checkin_time text default '09:00',
+  plan_until real default 0, invite text unique, checkin_on int default 0, checkin_time text default '09:00',
   checkin_grace int default 120, tz int, last_in real default 0, created real, tutorial int default 0);
 create table if not exists links(owner text, num text, role text, name text default '', house text default '', items text default '',
   quiet text default '', step int default 0, status text default 'onboarding', joined real, primary key(owner, num, role));
@@ -117,7 +117,7 @@ def first_name(u):
     return (u.get("name") or "").split(" ")[0] or "your neighbor"
 
 
-# ---------------------------------------------------------------- the module is wired up by app.py
+# ---------------------------------------------------------------- wired up by the server (start() at the bottom)
 class Ctx:
     send = None        # send(num, text, fresh) -> bool   (WhatsApp, either transport)
     chat = None        # chat(messages, json_mode=False, ..., effort=None) -> str   (the LLM)
@@ -365,7 +365,7 @@ def _route(num, text, from_app):
             return
         if low in SMALL_TALK:
             return deliver(num, "👍 I'll tell you as soon as someone answers.")
-        close(open_req, None, quiet=True)
+        close(open_req, None)                 # a new request replaces the open one; its neighbors are thanked and released
     new_request(u, text)
 
 
@@ -512,6 +512,9 @@ def choose(u, req, low):
     m = re.fullmatch(r"#?(\d)", low)
     if m:
         pick = next((o for o in offers if o["opt"] == int(m.group(1))), None)
+        if not pick:                          # a number that isn't one of the offers: say so, don't treat it as a new request
+            deliver(u["num"], "Reply with " + " or ".join(f"*{o['opt']}*" for o in offers) + " to choose.")
+            return True
     elif len(offers) == 1 and re.fullmatch(r"(yes|ok|okay|sure|accept|yes please|please|go ahead|perfect)", low):
         pick = offers[0]
     else:
@@ -529,7 +532,7 @@ def choose(u, req, low):
     return True
 
 
-def close(req, chosen, quiet=False):
+def close(req, chosen):
     run("update requests set status='done', done_at=? where id=?", (time.time(), req["id"]))
     for a in q("select * from asks where req=? and status in ('waiting','yes') and num!=?", (req["id"], chosen or "")):
         run("update asks set status='released' where req=? and num=?", (req["id"], a["num"]))
@@ -680,10 +683,15 @@ _QR = {}
 
 def qr_svg(text):
     if text not in _QR:
+        if len(_QR) > 5000:
+            _QR.clear()
         import qrcode, qrcode.image.svg
         _QR[text] = qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2).to_string(encoding="unicode")
     return _QR[text]
-TRIES = {}
+
+
+TRIES = {}          # address -> recent sign-in attempts
+ALL_TRIES = []      # every attempt, all addresses
 
 
 def me():
@@ -725,14 +733,18 @@ def config():
 
 @bp.post("/api/app/verify")
 def verify():
-    ip = (request.headers.get("Cf-Connecting-Ip") or request.remote_addr or "?")
-    h = TRIES.setdefault(ip, [])
-    h[:] = [t for t in h if time.time() - t < 600]
+    # Limits guessing: 10 tries per address and 300 in total per 10 minutes. remote_addr is the real connection (behind a
+    # proxy, configure the proxy to set it); headers like X-Forwarded-For are ignored because anyone can fake them.
+    now, ip = time.time(), request.remote_addr or "?"
     if len(TRIES) > 5000:
         TRIES.clear()
-    if len(h) >= 10:
+    h = TRIES.setdefault(ip, [])
+    h[:] = [t for t in h if now - t < 600]
+    ALL_TRIES[:] = [t for t in ALL_TRIES if now - t < 600]
+    if len(h) >= 10 or len(ALL_TRIES) >= 300:
         return err("Too many tries. Wait 10 minutes.", 429)
-    h.append(time.time())
+    h.append(now)
+    ALL_TRIES.append(now)
     code = digits((request.get_json(force=True, silent=True) or {}).get("code"))
     c = q1("select * from codes where code=? and exp>?", (code, time.time()))
     if not c:
