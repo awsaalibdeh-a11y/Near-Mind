@@ -1,9 +1,9 @@
-"""NearMind for everyone: accounts, plans (Free / Plus / Max), neighbor + family invites, the request flow over WhatsApp,
+"""NearMind for everyone (free, no limits): accounts, neighbor + family invites, the request flow over WhatsApp,
 the daily check-in, push notifications and the installable app (/app).
 
 Works over normal WhatsApp (the bridge, linked to a NearMind phone) or the WhatsApp Business Cloud API: server.py passes in
 `send(num, text, fresh)` and this module never cares which one it is."""
-import base64, datetime, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time, urllib.parse, urllib.request
+import base64, datetime, json, os, re, secrets, sqlite3, threading, time, urllib.parse
 from pathlib import Path
 from flask import Blueprint, Response, request, send_from_directory
 
@@ -11,15 +11,6 @@ HERE = Path(__file__).parent
 DATA = HERE / "data"
 DATA.mkdir(exist_ok=True)
 
-PLANS = {
-    "free": dict(name="Free", neighbors=5, requests=30, checkin=False, family=0),
-    "plus": dict(name="Plus", neighbors=15, requests=80, checkin=True, family=1),
-    "max": dict(name="Max", neighbors=None, requests=None, checkin=True, family=None),   # None = unlimited
-}
-PRICES = {  # id -> plan, cents, interval
-    "plus_month": ("plus", 199, "month"), "plus_year": ("plus", 999, "year"),
-    "max_month": ("max", 299, "month"), "max_year": ("max", 1499, "year"),
-}
 ITEMS = ["Medicine & first aid", "Tools", "Chargers & cables", "Car rides", "Kitchen basics (salt, sugar, eggs)", "Kids & baby things"]
 ASK_TIMEOUT = float(os.getenv("NM_REPLY_TIMEOUT_MIN", "15")) * 60
 TZ_DEFAULT = int(os.getenv("NM_TZ_OFFSET", "180"))          # minutes east of UTC (Saudi Arabia = 180)
@@ -30,8 +21,7 @@ _db = sqlite3.connect(os.getenv("NM_DB", str(DATA / "nearmind.db")), check_same_
 _db.row_factory = sqlite3.Row
 _L = threading.RLock()
 _db.executescript("""
-create table if not exists users(num text primary key, name text default '', house text default '', plan text default 'free',
-  plan_until real default 0, invite text unique, checkin_on int default 0, checkin_time text default '09:00',
+create table if not exists users(num text primary key, name text default '', house text default '', invite text unique, checkin_on int default 0, checkin_time text default '09:00',
   checkin_grace int default 120, tz int, last_in real default 0, created real, tutorial int default 0);
 create table if not exists links(owner text, num text, role text, name text default '', house text default '', items text default '',
   quiet text default '', step int default 0, status text default 'onboarding', joined real, primary key(owner, num, role));
@@ -42,7 +32,6 @@ create table if not exists codes(code text primary key, num text, exp real);
 create table if not exists tokens(token text primary key, num text, created real);
 create table if not exists subs(endpoint text primary key, num text, sub text);
 create table if not exists checkins(owner text, day text, sent real, replied real default 0, alerted real default 0, primary key(owner, day));
-create table if not exists invoices(id text primary key, num text, pid text, status text default 'pending', created real);
 create table if not exists inbox(id integer primary key, num text, who text, text text, at real);
 """)
 
@@ -56,7 +45,7 @@ def _col(table, col, decl):
 
 for _t, _c, _d in (("users", "lang", "text default ''"), ("links", "asked", "int default 0"), ("links", "helped", "int default 0"),
                    ("links", "notes", "text default ''"), ("asks", "q", "int default 0"), ("requests", "chosen", "text default ''"),
-                   ("requests", "borrow", "int default 0"), ("users", "renew_sent", "int default 0"), ("requests", "remind_at", "real default 0"), ("requests", "done_at", "real default 0")):
+                   ("requests", "borrow", "int default 0"), ("requests", "remind_at", "real default 0"), ("requests", "done_at", "real default 0")):
     _col(_t, _c, _d)
 
 
@@ -79,25 +68,13 @@ def digits(x):
     return "".join(c for c in str(x or "") if c.isdigit())
 
 
-# ---------------------------------------------------------------- plans
-def plan_of(u):
-    p = u.get("plan") or "free"
-    if p != "free" and (u.get("plan_until") or 0) < time.time():
-        return "free"
-    return p
-
-
-def limits(u):
-    return PLANS[plan_of(u)]
-
-
+# ---------------------------------------------------------------- time
 def local_now(u):
     tz = u.get("tz") if u.get("tz") is not None else TZ_DEFAULT
     return datetime.datetime.utcnow() + datetime.timedelta(minutes=tz)
 
 
-def used_this_month(u):
-    return q1("select count(*) n from requests where owner=? and month=?", (u["num"], local_now(u).strftime("%Y-%m")))["n"]
+
 
 
 def active_links(owner, role):
@@ -256,7 +233,7 @@ def fallback_answer(text):
 # ---------------------------------------------------------------- conversations
 HELP = ("*NearMind*\n"
         "Just write what you need, e.g. \"I'm sick, can someone bring Panadol?\"\n\n"
-        "*INVITE*  link to add neighbors\n*STATUS*  your plan and neighbors\n*MORE*  ask other neighbors\n"
+        "*INVITE*  link to add neighbors\n*STATUS*  your neighbors\n*MORE*  ask other neighbors\n"
         "*CANCEL*  drop the open request\n*THANKS*  thank whoever helped you last\n*LOGIN*  code for the NearMind app\n*STOP*  stop getting neighbor requests")
 SMALL_TALK = {"thanks", "thank you", "ok", "okay", "thx", "ty", "👍", "🙏", "cool", "great", "nice"}
 _ULOCK = {}
@@ -370,15 +347,12 @@ def _route(num, text, from_app):
 
 
 def status_text(u):
-    lim, p = limits(u), plan_of(u)
     nb, fam = active_links(u["num"], "neighbor"), active_links(u["num"], "family")
-    cap = lambda v: "unlimited" if v is None else str(v)
-    lines = [f"*Plan:* {PLANS[p]['name']}", f"*Requests this month:* {used_this_month(u)} / {cap(lim['requests'])}",
-             f"*Neighbors:* {len(nb)} / {cap(lim['neighbors'])}"]
+    lines = [f"*Neighbors:* {len(nb)}"]
     lines += [f"• {n['name'] or n['num']}" + (f" ({n['house']})" if n["house"] else "") + (f": {n['items']}" if n["items"] else "") for n in nb]
     if fam:
         lines.append("*Family:* " + ", ".join(f["name"] or f["num"] for f in fam))
-    lines.append(f"*Daily check-in:* {'on at ' + u['checkin_time'] if u['checkin_on'] and lim['checkin'] else 'off'}")
+    lines.append(f"*Daily check-in:* {'on at ' + u['checkin_time'] if u['checkin_on'] else 'off'}")
     return "\n".join(lines)
 
 
@@ -393,12 +367,6 @@ def join(u, role, code):
     have = q1("select * from links where owner=? and num=? and role=?", (owner["num"], u["num"], role))
     if have and have["status"] == "active":
         return deliver(u["num"], f"You're already in {first_name(owner)}'s NearMind circle ✅", push=False)
-    lim = limits(owner)[role + "s" if role == "neighbor" else "family"]
-    if lim is not None and len(active_links(owner["num"], role)) >= lim:
-        deliver(u["num"], f"{first_name(owner)}'s NearMind circle is full right now. I've let them know.", push=False)
-        word = "neighbors" if role == "neighbor" else "family members"
-        return deliver(owner["num"], f"Someone tried to join as one of your {word}, but your {PLANS[plan_of(owner)]['name']} plan "
-                                     f"is full ({lim}). Upgrade in the NearMind app to add more.")
     run("insert or replace into links(owner, num, role, step, status, joined) values(?,?,?,1,'onboarding',?)",
         (owner["num"], u["num"], role, time.time()))
     deliver(u["num"], f"👋 Welcome! You're joining *{first_name(owner)}*'s NearMind circle"
@@ -442,10 +410,6 @@ def onboarding(link, text):
 
 # --- requests
 def new_request(u, text):
-    lim = limits(u)
-    if lim["requests"] is not None and used_this_month(u) >= lim["requests"]:
-        return deliver(u["num"], f"You've used all {lim['requests']} requests this month on the {PLANS[plan_of(u)]['name']} plan. "
-                                 "Upgrade in the NearMind app for more, or wait for next month.")
     nbs = active_links(u["num"], "neighbor")
     if not nbs:
         return deliver(u["num"], "You don't have any neighbors in your circle yet. Send them this link to join:\n"
@@ -462,7 +426,7 @@ def new_request(u, text):
                 "owner_reply": "I've asked " + " and ".join(nbs[i]["name"] or "a neighbor" for i in ranked[:2]) + " privately."}
     picks = [int(i) for i in plan.get("picks") or [] if str(i).isdigit() and int(i) < len(nbs)][:3]
     if not picks and plan.get("clarify"):
-        return deliver(u["num"], str(plan["clarify"])[:300])         # not counted: nobody was asked yet
+        return deliver(u["num"], str(plan["clarify"])[:300])
     if not picks:
         return deliver(u["num"], plan.get("owner_reply") or "None of your neighbors seems right for this one. Try asking differently?")
     rid = run("insert into requests(owner, text, item, created, month, borrow) values(?,?,?,?,?,?)",
@@ -570,8 +534,6 @@ def tick():
     """Every 30 s: send check-ins that are due, alert if nobody answered, and tell owners about slow neighbors."""
     now = time.time()
     for u in q("select * from users where checkin_on=1"):
-        if not limits(u)["checkin"]:
-            continue
         ln = local_now(u)
         day = ln.strftime("%Y-%m-%d")
         h, m = map(int, (u["checkin_time"] or "09:00").split(":"))
@@ -610,70 +572,9 @@ def _loop():
         try:
             tick()
             reminders()
-            renewals()
         except Exception as e:
             print("tick failed:", repr(e)[:200], flush=True)
         time.sleep(30)
-
-
-# ---------------------------------------------------------------- payments (Moyasar; optional)
-# Moyasar is a Saudi payment company (regulated by the Saudi Central Bank): mada, Apple Pay, STC Pay, Visa/Mastercard.
-# Each payment buys one month or one year; NearMind sends a renewal link before it ends, so no card is ever stored.
-# Set MOYASAR_SECRET (sk_...) and, optionally, NM_BASE_URL (for renewal links) and MOYASAR_WEBHOOK_TOKEN.
-SAR = 3.75                                       # prices are set in US dollars and charged in riyals
-
-
-def sar(pid):
-    return round(PRICES[pid][1] * SAR)           # halalas
-
-
-def payments_on():
-    return bool(os.getenv("MOYASAR_SECRET"))
-
-
-def moyasar(path, form=None):
-    auth = base64.b64encode((os.getenv("MOYASAR_SECRET", "") + ":").encode()).decode()
-    req = urllib.request.Request("https://api.moyasar.com/v1/" + path, headers={"Authorization": "Basic " + auth},
-                                 data=urllib.parse.urlencode(form).encode() if form else None)
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read())
-
-
-def set_plan(num, plan, interval):
-    """Adds a month or a year. Renewing the same plan early adds on top of what's left; a new plan starts now."""
-    u = user(num)
-    days = 366 if interval == "year" else 31
-    start = u["plan_until"] if plan_of(u) == plan and (u["plan_until"] or 0) > time.time() else time.time()
-    run("update users set plan=?, plan_until=?, renew_sent=0 where num=?", (plan, start + days * 86400, u["num"]))
-
-
-def confirm_invoice(inv_id):
-    """Ask Moyasar itself whether an invoice was paid (never trust the browser or the webhook body), then apply it once."""
-    mine = q1("select * from invoices where id=?", (str(inv_id),))
-    if not mine:
-        return None
-    if mine["status"] == "paid":
-        return mine
-    inv = moyasar("invoices/" + urllib.parse.quote(str(inv_id)))
-    if inv.get("status") == "paid" and int(inv.get("amount", 0)) == sar(mine["pid"]):
-        with _L:
-            if q1("select status from invoices where id=?", (mine["id"],))["status"] != "paid":
-                run("update invoices set status='paid' where id=?", (mine["id"],))
-                plan, _, interval = PRICES[mine["pid"]]
-                set_plan(mine["num"], plan, interval)
-                deliver(mine["num"], f"🎉 Thank you! NearMind {PLANS[plan]['name']} is active.", push=False)
-        return q1("select * from invoices where id=?", (mine["id"],))
-    return mine
-
-
-def renewals():
-    base = os.getenv("NM_BASE_URL", "").rstrip("/")
-    for u in q("select * from users where plan!='free' and renew_sent=0 and plan_until>? and plan_until<?",
-               (time.time(), time.time() + 3 * 86400)):
-        run("update users set renew_sent=1 where num=?", (u["num"],))
-        end = datetime.datetime.utcfromtimestamp(u["plan_until"]).strftime("%d %b")
-        deliver(u["num"], f"⭐ Your NearMind {PLANS[u['plan']]['name']} plan ends on {end}. Renew any time"
-                          + (f": {base}/app/?renew=1" if base else " in the NearMind app (Plan tab)."), title="Renew NearMind")
 
 
 # ---------------------------------------------------------------- the app's API
@@ -727,8 +628,7 @@ def app_files(name):
 @bp.get("/api/app/config")
 def config():
     return {"number": Ctx.nm_number, "login_link": wa_link("LOGIN"), "whatsapp_link": wa_link("Hi NearMind"),
-            "app_qr": qr_svg(request.host_url.rstrip("/") + "/get"), "plans": PLANS, "prices": PRICES,
-            "payments": payments_on(), "sar": {p: sar(p) / 100 for p in PRICES}, "vapid": vapid_public(), "items": ITEMS}
+            "app_qr": qr_svg(request.host_url.rstrip("/") + "/get"), "vapid": vapid_public(), "items": ITEMS}
 
 
 @bp.post("/api/app/verify")
@@ -763,8 +663,7 @@ def me_get():
     links = invite_links(u)
     qr = {k: qr_svg(v) for k, v in links.items()}
     since = int(request.args.get("since", 0) or 0)
-    return {"num": u["num"], "name": u["name"], "house": u["house"], "plan": plan_of(u), "plan_until": u["plan_until"],
-            "limits": limits(u), "used": used_this_month(u), "invite": links, "qr": qr, "tutorial": u["tutorial"],
+    return {"num": u["num"], "name": u["name"], "house": u["house"], "invite": links, "qr": qr, "tutorial": u["tutorial"],
             "checkin": {"on": bool(u["checkin_on"]), "time": u["checkin_time"], "grace": u["checkin_grace"]},
             "neighbors": [{k: n[k] for k in ("num", "name", "house", "items", "quiet")} for n in active_links(u["num"], "neighbor")],
             "family": [{k: n[k] for k in ("num", "name")} for n in active_links(u["num"], "family")],
@@ -788,8 +687,6 @@ def me_set():
         run("update users set tz=? where num=?", (d["tz"], u["num"]))
     c = d.get("checkin") or {}
     if "on" in c:
-        if c["on"] and not limits(u)["checkin"]:
-            return err("The daily check-in is part of Plus and Max.", 402)
         run("update users set checkin_on=? where num=?", (1 if c["on"] else 0, u["num"]))
     if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(c.get("time", ""))):
         run("update users set checkin_time=? where num=?", (c["time"], u["num"]))
@@ -853,62 +750,6 @@ def delete_account():
     run("delete from asks where num=? or req in (select id from requests where owner=?)", (n, n))
     run("delete from requests where owner=?", (n,))
     run("delete from users where num=?", (n,))
-    return {"ok": True}
-
-
-@bp.post("/api/app/checkout")
-def checkout():
-    u = me()
-    if not u:
-        return err("signed out", 401)
-    pid = (request.get_json(force=True, silent=True) or {}).get("price")
-    if pid not in PRICES:
-        return err("unknown plan")
-    plan, cents, interval = PRICES[pid]
-    if not payments_on():
-        if os.getenv("NM_DEV_PLANS") == "1":            # local testing only: switch plans without paying
-            set_plan(u["num"], plan, interval)
-            return {"ok": True}
-        return err("Payments aren't switched on yet.", 503)
-    base = request.host_url.rstrip("/")
-    inv = moyasar("invoices", {"amount": sar(pid), "currency": "SAR",
-                               "description": f"NearMind {PLANS[plan]['name']}, 1 {interval}",
-                               "success_url": base + "/app/?paid=1", "back_url": base + "/app/",
-                               "callback_url": base + "/api/app/moyasar", "metadata[num]": u["num"], "metadata[price]": pid})
-    run("insert into invoices(id, num, pid, created) values(?,?,?,?)", (str(inv["id"]), u["num"], pid, time.time()))
-    return {"url": inv["url"], "id": inv["id"]}
-
-
-@bp.post("/api/app/confirm")
-def confirm():
-    """The app calls this after Moyasar sends the person back, so the plan switches on at once."""
-    u = me()
-    if not u:
-        return err("signed out", 401)
-    done = []
-    for inv in q("select id from invoices where num=? and status!='paid' and created>?", (u["num"], time.time() - 86400)):
-        try:
-            r = confirm_invoice(inv["id"])
-            if r and r["status"] == "paid":
-                done.append(r["pid"])
-        except Exception as e:
-            print("confirm failed:", repr(e)[:160], flush=True)
-    return {"paid": done, "plan": plan_of(user(u["num"]))}
-
-
-@bp.post("/api/app/moyasar")
-def moyasar_hook():
-    d = request.get_json(force=True, silent=True) or {}
-    want = os.getenv("MOYASAR_WEBHOOK_TOKEN", "")
-    if want and not hmac.compare_digest(str(d.get("secret_token", "")), want):
-        return err("bad token", 403)
-    data = d.get("data") or d
-    inv = data.get("invoice_id") or data.get("id")
-    if inv:
-        try:
-            confirm_invoice(inv)                        # re-checked with Moyasar's API: a forged call changes nothing
-        except Exception as e:
-            print("moyasar hook failed:", repr(e)[:160], flush=True)
     return {"ok": True}
 
 

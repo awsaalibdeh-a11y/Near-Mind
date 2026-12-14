@@ -11,25 +11,16 @@ It picks the right neighbors, checks on you daily, and speaks Arabic and English
 - **Questions are relayed both ways.** Offers come back numbered, the asker replies with a number to accept, and everyone else is thanked.
 - **After a request:** `THANKS` passes on a thank-you, and borrowed items get a return reminder the next day.
 - **Adding neighbors:** an invite link or QR code. They tap it, press Send, and answer 3 questions (name and home, what they can help with, quiet hours).
-- **Daily check-in** (Plus, Max): if there's no answer in time, family contacts (or neighbors) are asked to check on the person.
+- **Daily check-in:** if there's no answer in time, family contacts (or neighbors) are asked to check on the person.
 - **Push notifications** for every NearMind message, so nothing is missed even when WhatsApp is muted.
 - **Arabic and English:** everyone gets NearMind in their own language. Arabic command words and digits work.
 - **Privacy:** neighbors only see the request, anyone can say no or send `STOP`, and an account is deleted with one tap.
 
 WhatsApp commands: `MORE` (ask other neighbors), `CANCEL`, `THANKS`, `INVITE`, `STATUS`, `LOGIN` (code for the app), `HELP`, `STOP`.
 
-## Plans
+## Free for everyone
 
-| | Free | Plus | Max |
-|---|---|---|---|
-| Price | $0 | $1.99/month or $9.99/year | $2.99/month or $14.99/year |
-| Neighbors | 5 | 15 | Unlimited |
-| Requests per month | 30 | 80 | Unlimited |
-| Daily check-in | no | yes | yes |
-| Family contacts | 0 | 1 | Unlimited |
-
-Payments go through **Moyasar** (mada, Apple Pay, STC Pay, cards), charged in SAR. Each payment covers one month or one year,
-and NearMind sends a renewal link 3 days before a plan ends. A plan switches on only after Moyasar's API confirms the payment.
+NearMind has no plans, prices or payments. Every feature is free, with no limits on neighbors, family contacts or requests.
 
 ## Run it
 
@@ -46,21 +37,21 @@ python server.py              # http://127.0.0.1:5215
 - **WhatsApp Business API:** set `NM_TRANSPORT=cloud` and the `META_*` settings, and point Meta's webhook at `/api/wa/cloud`.
 - **Deploy:** the `Dockerfile` runs one worker. Keep `data/` on a persistent volume: it holds the database and the push-notification keys.
 
-All settings are explained in `.env.example`. `GET /api/health` shows the model, the WhatsApp mode and whether payments are on.
+All settings are explained in `.env.example`. `GET /api/health` shows the model and the WhatsApp mode.
 
 ## Files
 
 | Path | What |
 |---|---|
 | `server.py` | Flask server: the model, sending and receiving WhatsApp (bridge or Business API) |
-| `product.py` | everything else: accounts, plans, neighbors, requests, check-ins, reminders, push, payments, the app's API |
+| `product.py` | everything else: accounts, neighbors, requests, check-ins, reminders, push, the app's API |
 | `static/app/` | the installable app, the install page, icons, the service worker |
 | `bridge/nearmind-bridge.js` | normal-WhatsApp bridge (Baileys) |
 
 ## Tests
 
 ```bash
-python test_product.py        # the whole flow: joining, requests, plans, check-ins, Arabic, payments
+python test_product.py        # the whole flow: joining, requests, check-ins, Arabic, the app
 python test_server.py         # WhatsApp wiring against a fake Meta and a fake bridge
 ```
 

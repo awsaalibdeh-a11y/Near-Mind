@@ -35,9 +35,6 @@ nav button b{display:block;font-size:20px;line-height:1.2}nav button.on{color:va
 .nb{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.nb:first-of-type{border-top:0}
 .av{width:40px;height:40px;border-radius:50%;background:var(--g2);color:var(--g);display:grid;place-items:center;font-weight:700;flex:none}
 .qr{background:#fff;padding:8px;border-radius:12px;width:180px;margin:10px auto}.qr svg{width:100%;height:auto;display:block}
-.plans{display:grid;gap:10px}.plan{border:2px solid var(--line);border-radius:16px;padding:14px}.plan.cur{border-color:var(--g)}
-.plan .p{font-size:22px;font-weight:800}.plan ul{padding-left:18px;margin:8px 0;font-size:14px}
-.seg{display:flex;background:var(--g2);border-radius:12px;padding:4px;margin:8px 0}.seg button{flex:1;background:none;color:var(--g);padding:8px}.seg button.on{background:#fff}
 .switch{position:relative;width:50px;height:30px;flex:none}.switch input{opacity:0;width:0;height:0}
 .switch span{position:absolute;inset:0;background:#cfd6d2;border-radius:30px;transition:.2s}.switch span:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked+span{background:var(--g)}.switch input:checked+span:before{transform:translateX(20px)}
@@ -78,7 +75,7 @@ nav button b{display:block;font-size:20px;line-height:1.2}nav button.on{color:va
 <!-- main -->
 <section id="main" class="hide">
   <div class="wrap" id="tab-chat">
-    <div class="row"><h1 class="grow">Chat</h1><span class="tag" id="planTag"></span></div>
+    <h1>Chat</h1>
     <p class="mut">Ask here or on WhatsApp. NearMind asks your neighbors privately.</p>
     <div class="msgs" id="msgs" style="margin-top:12px"></div>
     <div style="height:70px"></div>
@@ -89,7 +86,6 @@ nav button b{display:block;font-size:20px;line-height:1.2}nav button.on{color:va
     <h1>Neighbors</h1>
     <div class="card">
       <div class="row"><h2 class="grow">Add a neighbor</h2><span class="mut" id="nbCount"></span></div>
-      <div class="bar"><i id="nbBar"></i></div>
       <p class="mut">Send them your link. They tap it, press Send in WhatsApp, and answer 3 quick questions. That's it.</p>
       <div class="row" style="margin-top:12px"><button class="grow" id="shareNb">Share invite link</button><button class="ghost" id="qrNbBtn">QR</button></div>
       <div class="qr hide" id="qrNb"></div>
@@ -113,7 +109,6 @@ nav button b{display:block;font-size:20px;line-height:1.2}nav button.on{color:va
         <label class="grow"><span class="mut">Alert after</span><select id="ciGrace" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);font:inherit">
           <option value="60">1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="360">6 hours</option></select></label>
       </div>
-      <p class="mut hide" id="ciLocked" style="margin-top:10px">🔒 Part of Plus and Max.</p>
     </div>
     <div class="card">
       <h2>You</h2>
@@ -132,25 +127,16 @@ nav button b{display:block;font-size:20px;line-height:1.2}nav button.on{color:va
     </div>
   </div>
 
-  <div class="wrap hide" id="tab-plan">
-    <h1>Plan</h1>
-    <div class="card"><h3>This month</h3><p class="mut" id="useText"></p><div class="bar"><i id="useBar"></i></div></div>
-    <div class="seg"><button class="on" data-int="month">Monthly</button><button data-int="year">Yearly</button></div>
-    <div class="plans" id="plans"></div>
-    <p class="mut center" style="margin-top:12px">Pay with mada, Apple Pay, STC Pay or card. Each payment covers one month or one year, with no automatic charges. Neighbors and family never pay.</p>
-  </div>
-
   <nav>
     <button class="on" data-tab="chat"><b>💬</b>Chat</button>
     <button data-tab="nb"><b>🏘️</b>Neighbors</button>
     <button data-tab="safe"><b>🛟</b>Safety</button>
-    <button data-tab="plan"><b>⭐</b>Plan</button>
   </nav>
 </section>
 
 <script>
 const $ = id => document.getElementById(id)
-let CFG = {}, ME = null, last = 0, interval = 'month', slide = 0
+let CFG = {}, ME = null, last = 0, slide = 0
 const tok = () => localStorage.getItem('nm_token')
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200) }
 async function api(path, body) {
@@ -163,7 +149,6 @@ async function api(path, body) {
 const show = id => ['login', 'tour', 'main'].forEach(s => $(s).classList.toggle('hide', s !== id))
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const fmt = s => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/(https?:\/\/\S+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-const cap = v => v == null ? '∞' : v
 
 // ---------- sign in
 $('verifyBtn').onclick = async () => {
@@ -196,7 +181,7 @@ $('tourBtn').onclick = () => { slide = 0; drawSlide(); show('tour') }
 // ---------- tabs
 function tab(t) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t))
-  ;['chat', 'nb', 'safe', 'plan'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t))
+  ;['chat', 'nb', 'safe'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t))
   if (t === 'chat') scrollTo(0, document.body.scrollHeight)
 }
 document.querySelectorAll('nav button').forEach(b => (b.onclick = () => tab(b.dataset.tab)))
@@ -240,7 +225,7 @@ function person(n, role) {
 // ---------- safety
 async function saveCheckin() {
   try { await api('me', { checkin: { on: $('ciOn').checked, time: $('ciTime').value, grace: $('ciGrace').value } }); toast('Saved') }
-  catch (e) { toast(e.message); $('ciOn').checked = false; tab('plan') }
+  catch (e) { toast(e.message) }
 }
 ;['ciOn', 'ciTime', 'ciGrace'].forEach(id => ($(id).onchange = saveCheckin))
 $('saveMe').onclick = async () => { await api('me', { name: $('myName').value, house: $('myHouse').value }); toast('Saved') }
@@ -265,33 +250,6 @@ async function enablePush() {
 const pushUI = on => { $('pushBtn').textContent = on ? 'On ✓' : 'Turn on'; $('pushBtn').disabled = on }
 $('pushBtn').onclick = enablePush
 
-// ---------- plans
-document.querySelectorAll('.seg button').forEach(b => (b.onclick = () => {
-  interval = b.dataset.int; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); drawPlans()
-}))
-function drawPlans() {
-  if (!ME) return
-  const P = CFG.plans, price = id => (CFG.prices[id][1] / 100).toFixed(2)
-  const card = (k, cost, per, sub = '') => {
-    const p = P[k], cur = ME.plan === k
-    const ends = ME.plan_until ? new Date(ME.plan_until * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
-    const btn = cur && k === 'free' ? '<button class="ghost" disabled style="width:100%">Your plan</button>'
-      : cur ? `<p class="mut" style="margin:4px 0 8px">Your plan, active until ${ends}</p><button style="width:100%" onclick="buy('${k}_${interval}')">Renew ${p.name}</button>`
-      : k === 'free' ? '' : `<button style="width:100%" onclick="buy('${k}_${interval}')">Get ${p.name}</button>`
-    return `<div class="plan ${cur ? 'cur' : ''}"><div class="row"><h2 class="grow">${p.name}</h2><span class="p">${cost}</span><span class="mut">${per}</span></div>${sub}
-      <ul><li>${p.neighbors ?? 'Unlimited'} neighbors</li><li>${p.requests ?? 'Unlimited'} requests a month</li>
-      <li>${p.checkin ? 'Daily check-in' : 'No daily check-in'}</li><li>${p.family === 0 ? 'No family alerts' : (p.family == null ? 'Unlimited' : p.family) + ' family contact' + (p.family === 1 ? '' : 's')}</li></ul>${btn}</div>`
-  }
-  const per = interval === 'year' ? '/year' : '/month'
-  const riyal = id => CFG.sar ? `<div class="mut" style="font-size:12px;text-align:right">${CFG.sar[id].toFixed(2)} SAR</div>` : ''
-  $('plans').innerHTML = card('free', '$0', '') + card('plus', '$' + price('plus_' + interval), per, riyal('plus_' + interval))
-    + card('max', '$' + price('max_' + interval), per, riyal('max_' + interval))
-}
-async function buy(id) {
-  try { const d = await api('checkout', { price: id }); if (d.url) location.href = d.url; else { toast('Plan updated'); refresh(true) } }
-  catch (e) { toast(e.message) }
-}
-
 // ---------- data
 async function refresh(full) {
   if (!tok()) return
@@ -300,23 +258,15 @@ async function refresh(full) {
   ME = d
   addMsgs(d.inbox)
   if (!$('msgs').children.length) addMsgs([{ id: 0, who: 'nm', text: 'Hi! Tell me what you need and I\'ll quietly ask the right neighbors. Add neighbors first in the 🏘️ tab.' }])
-  const L = d.limits
-  $('planTag').textContent = CFG.plans[d.plan].name
-  $('nbCount').textContent = `${d.neighbors.length} / ${cap(L.neighbors)}`
-  $('nbBar').style.width = L.neighbors ? Math.min(100, d.neighbors.length / L.neighbors * 100) + '%' : '8%'
+  $('nbCount').textContent = d.neighbors.length ? `${d.neighbors.length} in your circle` : ''
   $('nbList').innerHTML = d.neighbors.map(n => person(n, 'neighbor')).join('') || '<p class="mut">No neighbors yet. Share your link above.</p>'
   if (d.pending) $('nbList').innerHTML += `<p class="mut" style="margin-top:8px">⏳ ${d.pending} joining now…</p>`
-  $('famCount').textContent = L.family === 0 ? 'Plus & Max' : `${d.family.length} / ${cap(L.family)}`
-  $('shareFam').disabled = L.family === 0
+  $('famCount').textContent = d.family.length ? String(d.family.length) : ''
   $('famList').innerHTML = d.family.map(n => person(n, 'family')).join('')
   $('qrNb').innerHTML = d.qr.neighbor
-  $('ciOn').checked = d.checkin.on && L.checkin; $('ciTime').value = d.checkin.time; $('ciGrace').value = String(d.checkin.grace)
-  $('ciLocked').classList.toggle('hide', L.checkin)
+  $('ciOn').checked = d.checkin.on; $('ciTime').value = d.checkin.time; $('ciGrace').value = String(d.checkin.grace)
   if (document.activeElement !== $('myName')) $('myName').value = d.name || ''
   if (document.activeElement !== $('myHouse')) $('myHouse').value = d.house || ''
-  $('useText').textContent = `${d.used} of ${cap(L.requests)} requests used`
-  $('useBar').style.width = L.requests ? Math.min(100, d.used / L.requests * 100) + '%' : '8%'
-  drawPlans()
 }
 async function boot() {
   CFG = await fetch('/api/app/config').then(r => r.json())
@@ -329,17 +279,6 @@ async function boot() {
     navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' })
     navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => pushUI(!!s)).catch(() => {})
   }
-  const qs = new URLSearchParams(location.search)
-  if (qs.get('paid')) {
-    tab('plan'); history.replaceState(null, '', '/app/')
-    for (let i = 0; i < 5; i++) {                         // the bank can take a few seconds to confirm
-      const r = await api('confirm', {}).catch(() => ({ paid: [] }))
-      if (r.paid.length) { toast('Thank you! Your plan is active 🎉'); return refresh(true) }
-      await new Promise(r => setTimeout(r, 2500))
-    }
-    toast('Payment is still being confirmed. It will show here shortly.')
-  }
-  if (qs.get('renew')) { tab('plan'); history.replaceState(null, '', '/app/') }
 }
 setInterval(() => document.visibilityState === 'visible' && tok() && refresh().catch(() => {}), 5000)
 boot().catch(e => toast(e.message))

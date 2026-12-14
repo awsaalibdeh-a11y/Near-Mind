@@ -3,7 +3,7 @@
 WhatsApp works two ways (NM_TRANSPORT in .env):
   bridge  normal WhatsApp: bridge/nearmind-bridge.js links to NearMind's number as a linked device
   cloud   WhatsApp Business Cloud API: Meta calls the webhook /api/wa/cloud
-Everything else (accounts, plans, neighbors, requests, check-ins, push, payments, /app) is in product.py.
+Everything else (accounts, neighbors, requests, check-ins, push, /app) is in product.py.
 """
 import hashlib
 import hmac
@@ -161,7 +161,7 @@ def cloud_incoming():
 @app.get("/api/health")
 def health():
     return {"ok": True, "model": MODEL, "effort": EFFORT, "transport": TRANSPORT,
-            "llm": bool(os.getenv("OPENAI_API_KEY")), "cloud": cloud_ready(), "payments": product.payments_on()}
+            "llm": bool(os.getenv("OPENAI_API_KEY")), "cloud": cloud_ready()}
 
 
 @app.get("/api/wa/status")
