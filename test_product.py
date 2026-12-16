@@ -46,6 +46,9 @@ assert nb["name"] == "Khalid" and nb["house"] == "house 12" and "Medicine" in nb
 assert "joined your circle" in said(A)[-1]
 msg(NOURA, f"join {inv}"); msg(NOURA, "Noura - apt 14"); msg(NOURA, "5"); msg(NOURA, "22-8")
 assert len(P.active_links(A, "neighbor")) == 2
+# home is saved, but only shared when the owner says so
+msg(A, "HOME Building 4, Apt 12")
+assert "Saved" in said(A)[-1] and P.user(A)["house"] == "Building 4, Apt 12"
 # a request
 msg(A, "I have a fever, can someone bring Panadol?")
 assert "Khalid and Noura" in said(A)[-1]
@@ -57,7 +60,10 @@ assert "Reply *1*" in said(A)[-1]
 msg(A, "7")                                    # not one of the offers: asked again, not a new request
 assert "to choose" in said(A)[-1] and P.q1("select count(*) n from requests")["n"] == 1
 msg(A, "1")
-assert "says yes please" in said(KHALID)[-1] and "is helping" in said(A)[-1]
+assert "says yes please" in said(KHALID)[-1] and "Apt 12" not in said(KHALID)[-1] and "is helping" in said(A)[-1]
+assert "Reply *SHARE* or *NO*" in said(A)[-1]
+msg(A, "share")
+assert said(KHALID)[-1].endswith("Building 4, Apt 12") and "Shared with Khalid" in said(A)[-1] and not P.user(A)["share_to"]
 assert P.q1("select status from requests")["status"] == "done"
 assert "helped 1 of 1" not in "" and P.active_links(A, "neighbor")[0]["helped"] == 1
 # THANKS goes to whoever helped
@@ -75,6 +81,8 @@ msg(A, "the kitchen")
 assert said(KHALID)[-1].endswith("the kitchen") and said(A)[-1] == "Passed on ✅"
 msg(KHALID, "ok coming")
 msg(A, "1")
+msg(A, "no")                                   # owner keeps the home private this time
+assert "won't share" in said(A)[-1] and "Apt 12" not in said(KHALID)[-1]
 P.run("update requests set remind_at=1 where remind_at>0")
 P.reminders()
 assert "given ladder back" in said(A)[-1]

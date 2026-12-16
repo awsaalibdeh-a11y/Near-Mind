@@ -45,7 +45,8 @@ def _col(table, col, decl):
 
 for _t, _c, _d in (("users", "lang", "text default ''"), ("links", "asked", "int default 0"), ("links", "helped", "int default 0"),
                    ("links", "notes", "text default ''"), ("asks", "q", "int default 0"), ("requests", "chosen", "text default ''"),
-                   ("requests", "borrow", "int default 0"), ("requests", "remind_at", "real default 0"), ("requests", "done_at", "real default 0")):
+                   ("requests", "borrow", "int default 0"), ("requests", "remind_at", "real default 0"), ("requests", "done_at", "real default 0"),
+                   ("users", "share_to", "text default ''"), ("users", "share_at", "real default 0")):
     _col(_t, _c, _d)
 
 
@@ -233,8 +234,11 @@ def fallback_answer(text):
 # ---------------------------------------------------------------- conversations
 HELP = ("*NearMind*\n"
         "Just write what you need, e.g. \"I'm sick, can someone bring Panadol?\"\n\n"
-        "*INVITE*  link to add neighbors\n*STATUS*  your neighbors\n*MORE*  ask other neighbors\n"
+        "*HOME*  save your building and apartment\n*INVITE*  link to add neighbors\n*STATUS*  your neighbors\n*MORE*  ask other neighbors\n"
         "*CANCEL*  drop the open request\n*THANKS*  thank whoever helped you last\n*LOGIN*  code for the NearMind app\n*STOP*  stop getting neighbor requests")
+SHARE_WORDS = {"share": True, "yes": True, "y": True, "ok": True, "okay": True, "sure": True, "yes share": True,
+               "no": False, "n": False, "dont": False, "don't": False, "skip": False, "no thanks": False, "not now": False}
+SHARE_WINDOW = 6 * 3600                      # how long a "share your home?" question stays open
 SMALL_TALK = {"thanks", "thank you", "ok", "okay", "thx", "ty", "👍", "🙏", "cool", "great", "nice"}
 _ULOCK = {}
 
@@ -261,7 +265,7 @@ def _handle(num, text, from_app):
             deliver(num, "⚠️ Something went wrong on my side. Please try again.")
 
 
-AR_WORDS = {"المزيد": "more", "إلغاء": "cancel", "الغاء": "cancel", "توقف": "stop", "إيقاف": "stop", "ايقاف": "stop",
+AR_WORDS = {"المزيد": "more", "إلغاء": "cancel", "الغاء": "cancel", "توقف": "stop", "شارك": "share", "إيقاف": "stop", "ايقاف": "stop",
             "مساعدة": "help", "دعوة": "invite", "حالة": "status", "الحالة": "status", "دخول": "login", "شكرا": "thanks", "شكراً": "thanks"}
 AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
@@ -301,6 +305,15 @@ def _route(num, text, from_app):
     step = q1("select * from links where num=? and status='onboarding' order by joined desc", (num,))
     if step:
         return onboarding(step, text)
+    if word == "home":
+        house = text.strip()[4:].strip(" :-")[:80]
+        if not house:
+            return deliver(num, f"🏠 Your saved home: *{u['house']}*\nSend *HOME* with a new one to change it." if u.get("house") else
+                           "Send *HOME* with your building and apartment, e.g. *HOME Building 4, Apt 12*.\nI only share it with a neighbor when you say yes.")
+        run("update users set house=? where num=?", (house, num))
+        return deliver(num, f"🏠 Saved: *{house}*\nWhen a neighbor agrees to help, I'll ask you before sharing it.")
+    if u.get("share_to") and low in SHARE_WORDS and time.time() - (u.get("share_at") or 0) < SHARE_WINDOW:
+        return share_home(u, SHARE_WORDS[low])
     if checkin_reply(u):
         if low in SMALL_TALK or len(low) <= 12:
             return
@@ -485,15 +498,30 @@ def choose(u, req, low):
         pick = next((o for o in offers if o["name"] and o["name"].split(" ")[0].lower() in low.split()), None)
     if not pick:
         return False
-    home = f" {first_name(u)}'s home: {u['house']}." if u.get("house") else ""
-    deliver(pick["num"], f"🙌 {first_name(u)} says yes please, thank you!{home}", title="You're helping " + first_name(u))
+    deliver(pick["num"], f"🙌 {first_name(u)} says yes please, thank you!", title="You're helping " + first_name(u))
     close(req, pick["num"])
     nb = q1("select notes from links where owner=? and num=? and role='neighbor'", (u["num"], pick["num"])) or {}
     notes = ([x for x in (nb.get("notes") or "").split("; ") if x] + [req["item"]])[-4:]
     run("update links set helped=helped+1, notes=? where owner=? and num=? and role='neighbor'", ("; ".join(notes), u["num"], pick["num"]))
     run("update requests set chosen=?, remind_at=? where id=?", (pick["num"], time.time() + 86400 if req.get("borrow") else 0, req["id"]))
-    deliver(u["num"], f"Done ✅ {pick['name'] or 'Your neighbor'} is helping. Send *THANKS* later and I'll pass it on 🙏")
+    who = (pick["name"] or "your neighbor").split(" ")[0]
+    if u.get("house"):                        # the home is never sent on its own: the owner decides each time
+        run("update users set share_to=?, share_at=? where num=?", (pick["num"], time.time(), u["num"]))
+        tail = f"\n\nShare your home (*{u['house']}*) with {who}? Reply *SHARE* or *NO*."
+    else:
+        tail = "\n\nTip: send *HOME* with your building and apartment, and next time I'll offer to share it."
+    deliver(u["num"], f"Done ✅ {pick['name'] or 'Your neighbor'} is helping. Send *THANKS* later and I'll pass it on 🙏" + tail)
     return True
+
+
+def share_home(u, yes):
+    to = u["share_to"]
+    run("update users set share_to='', share_at=0 where num=?", (u["num"],))
+    who = ((q1("select name from links where owner=? and num=? and role='neighbor'", (u["num"], to)) or {}).get("name") or "your neighbor").split(" ")[0]
+    if not yes:
+        return deliver(u["num"], f"Okay, I won't share it. You can tell {who} where to meet.")
+    deliver(to, f"🏠 {first_name(u)}'s home: {u['house']}", title=f"{first_name(u)}'s home")
+    return deliver(u["num"], f"Shared with {who} 🏠")
 
 
 def close(req, chosen):

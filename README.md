@@ -11,6 +11,7 @@ It picks the right neighbors, checks on you daily, and speaks Arabic and English
 - **Questions are relayed both ways.** Offers come back numbered, the asker replies with a number to accept, and everyone else is thanked.
 - **After a request:** `THANKS` passes on a thank-you, and borrowed items get a return reminder the next day.
 - **Adding neighbors:** an invite link or QR code. They tap it, press Send, and answer 3 questions (name and home, what they can help with, quiet hours).
+- **Your home stays yours:** send `HOME Building 4, Apt 12` (or set it in the app). When you accept a neighbor's help, NearMind asks *Share your home with Khalid?* and only sends it if you reply SHARE.
 - **Daily check-in:** if there's no answer in time, family contacts (or neighbors) are asked to check on the person.
 - **Push notifications** for every NearMind message, so nothing is missed even when WhatsApp is muted.
 - **Arabic and English:** everyone gets NearMind in their own language. Arabic command words and digits work.
